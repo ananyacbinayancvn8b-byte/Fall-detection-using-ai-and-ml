@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FallDetect — Live</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600;700&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #080c0e;
+    --card: #0e1418;
+    --border: #1e2830;
+    --border2: #263040;
+    --accent: #ff3a4a;
+    --safe: #00d68f;
+    --warn: #ffb800;
+    --text: #dde6ed;
+    --muted: #5a7080;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 32px 16px 60px;
+  }
+
+  /* subtle grid bg */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255,58,74,.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,58,74,.04) 1px, transparent 1px);
+    background-size: 48px 48px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .wrap { width: 100%; max-width: 640px; position: relative; z-index: 1; }
+
+  /* ── HEADER ── */
+  header { margin-bottom: 28px; display: flex; align-items: center; justify-content: space-between; }
+  .logo { font-family: var(--mono); font-size: 18px; font-weight: 700; }
+  .logo span { color: var(--accent); }
+  .pill {
+    font-family: var(--mono); font-size: 10px; letter-spacing: .1em;
+    text-transform: uppercase; padding: 5px 12px; border-radius: 99px;
+    border: 1px solid var(--border2); color: var(--muted);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .pill.live .dot { background: var(--accent); animation: blink 1.2s infinite; }
+  .pill.live { color: var(--accent); border-color: rgba(255,58,74,.35); }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+
+  /* ── FEED ── */
+  .feed-box {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+    position: relative;
+    margin-bottom: 14px;
+    aspect-ratio: 4/3;
+  }
+  .feed-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .feed-idle {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 10px; color: var(--muted);
+  }
+  .feed-idle svg { opacity: .3; }
+  .feed-idle p { font-family: var(--mono); font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+
+  /* corner badge */
+  .corner-badge {
+    position: absolute; top: 12px; right: 12px;
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    letter-spacing: .1em; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 6px;
+    display: none;
+  }
+  .corner-badge.show { display: block; }
+  .corner-badge.fall { background: var(--accent); color: #fff; }
+  .corner-badge.safe { background: var(--safe); color: #000; }
+
+  /* ── TOAST ── */
+  .toast {
+    display: none; position: relative;
+    padding: 13px 16px; border-radius: 12px;
+    font-size: 13px; font-weight: 500;
+    margin-bottom: 14px; align-items: center; gap: 10px;
+    animation: fadein .3s ease;
+  }
+  .toast.show { display: flex; }
+  .toast.fall { background: rgba(255,58,74,.1); border: 1px solid rgba(255,58,74,.3); color: var(--accent); }
+  .toast.email { background: rgba(0,214,143,.08); border: 1px solid rgba(0,214,143,.2); color: var(--safe); }
+  .toast.warn  { background: rgba(255,184,0,.08); border: 1px solid rgba(255,184,0,.2); color: var(--warn); }
+  @keyframes fadein { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:none} }
+
+  /* ── CONTROLS ── */
+  .controls { display: flex; flex-direction: column; gap: 10px; }
+  .email-row { display: flex; gap: 10px; }
+  .email-row input {
+    flex: 1;
+    background: var(--card); border: 1px solid var(--border2);
+    border-radius: 10px; padding: 12px 14px;
+    color: var(--text); font-family: var(--sans); font-size: 14px; outline: none;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  .email-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,58,74,.1); }
+  .email-row input::placeholder { color: var(--muted); }
+  .email-row input:disabled { opacity: .5; }
+
+  .btn-row { display: flex; gap: 10px; }
+  .btn {
+    flex: 1; border: none; border-radius: 10px;
+    padding: 13px; font-family: var(--mono); font-size: 12px; font-weight: 700;
+    letter-spacing: .06em; cursor: pointer;
+    transition: opacity .2s, transform .15s, box-shadow .2s;
+  }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn-start { background: var(--accent); color: #fff; }
+  .btn-start:hover:not(:disabled) { opacity: .88; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(255,58,74,.3); }
+  .btn-stop { background: var(--card); border: 1px solid var(--border2); color: var(--muted); }
+  .btn-stop:hover:not(:disabled) { color: var(--text); border-color: var(--text); }
+
+  /* ── STATS BAR ── */
+  .stats {
+    display: flex; gap: 10px; margin-top: 14px;
+  }
+  .stat {
+    flex: 1; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .stat-label { font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  .stat-value { font-family: var(--mono); font-size: 14px; font-weight: 700; }
+  .stat-value.ok   { color: var(--safe); }
+  .stat-value.bad  { color: var(--accent); }
+  .stat-value.dim  { color: var(--muted); }
+
+  footer { margin-top: 36px; font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: .08em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">Fall<span>Detect</span></div>
+    <div class="pill" id="livePill"><span class="dot"></span><span id="pillText">OFFLINE</span></div>
+  </header>
+
+  <!-- Feed -->
+  <div class="feed-box">
+    <img id="feed" src="" alt="webcam feed" style="display:none" />
+    <div class="feed-idle" id="idleOverlay">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
+        <path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/>
+      </svg>
+      <p>Camera feed will appear here</p>
+    </div>
+    <div class="corner-badge" id="cornerBadge"></div>
+  </div>
+
+  <!-- Toasts -->
+  <div class="toast fall" id="toastFall">🚨 Fall detected! Sending alert…</div>
+  <div class="toast email" id="toastEmail">✅ Email alert sent successfully.</div>
+  <div class="toast warn"  id="toastWarn">⚠️ Email could not be sent — check SMTP settings.</div>
+
+  <!-- Controls -->
+  <div class="controls">
+    <div class="email-row">
+      <input type="email" id="emailInput" placeholder="Alert email address…" />
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-start" id="startBtn" onclick="startCam()">▶ START CAMERA</button>
+      <button class="btn btn-stop"  id="stopBtn"  onclick="stopCam()" disabled>■ STOP</button>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-label">Status</div>
+      <div class="stat-value dim" id="statStatus">Idle</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Falls Detected</div>
+      <div class="stat-value dim" id="statFalls">—</div>
+    </div>
+    <div class="stat">
+      <div class="stat-label">Email Alert</div>
+      <div class="stat-value dim" id="statEmail">—</div>
+    </div>
+  </div>
+
+</div>
+
+<footer>MediaPipe Pose Estimation — Live Detection</footer>
+
+<script>
+  let polling = null;
+  let fallCount = 0;
+  let prevStatus = '';
+  let emailSentShown = false;
+
+  const feedEl        = document.getElementById('feed');
+  const idleOverlay   = document.getElementById('idleOverlay');
+  const livePill      = document.getElementById('livePill');
+  const pillText      = document.getElementById('pillText');
+  const cornerBadge   = document.getElementById('cornerBadge');
+  const startBtn      = document.getElementById('startBtn');
+  const stopBtn       = document.getElementById('stopBtn');
+  const emailInput    = document.getElementById('emailInput');
+  const toastFall     = document.getElementById('toastFall');
+  const toastEmail    = document.getElementById('toastEmail');
+  const toastWarn     = document.getElementById('toastWarn');
+  const statStatus    = document.getElementById('statStatus');
+  const statFalls     = document.getElementById('statFalls');
+  const statEmail     = document.getElementById('statEmail');
+
+  function showToast(el, ms = 4000) {
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), ms);
+  }
+
+  function setStatus(s) {
+    const map = {
+      running:   { label: 'Monitoring', cls: 'ok' },
+      fall:      { label: 'FALL!',      cls: 'bad' },
+      no_person: { label: 'No Person',  cls: 'dim' },
+      idle:      { label: 'Idle',       cls: 'dim' },
+    };
+    const info = map[s] || map.idle;
+    statStatus.textContent  = info.label;
+    statStatus.className    = 'stat-value ' + info.cls;
+  }
+
+  async function startCam() {
+    const email = emailInput.value.trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      emailInput.focus(); emailInput.style.borderColor = 'var(--accent)';
+      setTimeout(() => emailInput.style.borderColor = '', 1200);
+      return;
+    }
+
+    const res = await fetch('/start', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    if (!res.ok) return;
+
+    // Show feed
+    feedEl.src = '/video_feed';
+    feedEl.style.display = 'block';
+    idleOverlay.style.display = 'none';
+
+    // UI state
+    startBtn.disabled    = true;
+    stopBtn.disabled     = false;
+    emailInput.disabled  = true;
+    livePill.classList.add('live');
+    pillText.textContent = 'LIVE';
+    fallCount = 0;
+    emailSentShown = false;
+    statFalls.textContent = '0';
+    statEmail.textContent = '—';
+    statEmail.className   = 'stat-value dim';
+    [toastFall, toastEmail, toastWarn].forEach(t => t.classList.remove('show'));
+
+    polling = setInterval(pollStatus, 1500);
+  }
+
+  async function stopCam() {
+    clearInterval(polling);
+    await fetch('/stop', { method: 'POST' });
+
+    feedEl.src = '';
+    feedEl.style.display = 'none';
+    idleOverlay.style.display = 'flex';
+
+    startBtn.disabled   = false;
+    stopBtn.disabled    = true;
+    emailInput.disabled = false;
+    livePill.classList.remove('live');
+    pillText.textContent = 'OFFLINE';
+    cornerBadge.classList.remove('show');
+    setStatus('idle');
+    prevStatus = '';
+  }
+
+  async function pollStatus() {
+    try {
+      const res  = await fetch('/status');
+      const data = await res.json();
+      const s    = data.status;
+
+      setStatus(s);
+
+      // Corner badge
+      if (s === 'fall') {
+        cornerBadge.textContent = 'FALL';
+        cornerBadge.className   = 'corner-badge show fall';
+        if (prevStatus !== 'fall') {
+          fallCount++;
+          statFalls.textContent = fallCount;
+          statFalls.className   = 'stat-value bad';
+          showToast(toastFall, 5000);
+        }
+      } else if (s === 'running') {
+        cornerBadge.textContent = 'NORMAL';
+        cornerBadge.className   = 'corner-badge show safe';
+      } else {
+        cornerBadge.classList.remove('show');
+      }
+
+      // Email sent toast (show once per session)
+      if (data.email_sent && !emailSentShown) {
+        emailSentShown = true;
+        statEmail.textContent = 'Sent ✓';
+        statEmail.className   = 'stat-value ok';
+        showToast(toastEmail, 5000);
+      } else if (!data.email_sent && s === 'fall' && !emailSentShown) {
+        showToast(toastWarn, 5000);
+      }
+
+      prevStatus = s;
+    } catch (_) {}
+  }
+</script>
+</body>
+</html>
